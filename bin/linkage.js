@@ -4,14 +4,16 @@
  * Linkage CLI - Command-line interface for running mapping rules
  * 
  * Usage:
- *   linkage <config-file> [options]
+ *   linkage <config-file-or-glob> [options]
  * 
  * Example:
  *   linkage ./mappings.yaml --output index.json --verbose
+ *   linkage "examples/*.yaml" --output index.json
  */
 
 const fs = require('fs');
 const path = require('path');
+const fg = require('fast-glob');
 const { applyMappingRulesFromFile } = require('../dist/apply-rules');
 const { registerLanguage } = require('../dist/tree-sitter-query');
 
@@ -64,10 +66,11 @@ function printHelp() {
 Linkage CLI - Connect code to other things through flexible mapping rules
 
 Usage:
-  linkage <config-file> [options]
+  linkage <config-file-or-glob> [options]
 
 Arguments:
-  config-file                Path to mapping rules configuration (JSON or YAML)
+  config-file-or-glob        Path or glob pattern to mapping rules configuration (JSON or YAML)
+                             Multiple config files will have their rules concatenated
 
 Options:
   -o, --output <file>       Output file for mapping index (JSON)
@@ -84,6 +87,9 @@ Examples:
 
   # Use YAML config and save output
   linkage mappings.yaml --output index.json
+
+  # Process multiple config files with glob pattern
+  linkage "examples/**/*.yaml" --output index.json
 
   # Process specific directory with verbose output
   linkage config.json --base-dir ./src --verbose
@@ -214,11 +220,39 @@ async function main() {
     }
   }
 
-  // Check if config file exists
-  const configPath = path.resolve(options.configFile);
-  if (!fs.existsSync(configPath)) {
-    console.error(`Error: Config file not found: ${configPath}`);
+  // Resolve config file(s) - support glob patterns
+  let configPaths;
+  const configPattern = options.configFile;
+  
+  // Try glob pattern first
+  try {
+    configPaths = await fg(configPattern, { 
+      absolute: true,
+      onlyFiles: true 
+    });
+  } catch (error) {
+    configPaths = [];
+  }
+  
+  // If glob didn't match anything, try as literal path
+  if (!configPaths || configPaths.length === 0) {
+    const literalPath = path.resolve(configPattern);
+    if (fs.existsSync(literalPath)) {
+      configPaths = [literalPath];
+    } else {
+      configPaths = [];
+    }
+  }
+  
+  if (configPaths.length === 0) {
+    console.error(`Error: No config files found matching: ${configPattern}`);
     process.exit(1);
+  }
+  
+  if (options.verbose) {
+    console.log(`Found ${configPaths.length} config file(s):`);
+    configPaths.forEach(p => console.log(`  - ${p}`));
+    console.log('');
   }
 
   try {
@@ -231,15 +265,37 @@ async function main() {
       console.log('');
     }
     
-    const index = await applyMappingRulesFromFile(configPath, {
-      baseDir: resolvedBaseDir,
-      maxFiles: options.maxFiles,
-      onProgress: (processed, total) => {
-        if (options.verbose) {
-          process.stdout.write(`\rProcessing: ${processed}/${total} files`);
+    // Load and merge all config files
+    let index;
+    for (let i = 0; i < configPaths.length; i++) {
+      const configPath = configPaths[i];
+      if (options.verbose) {
+        console.log(`Processing config ${i + 1}/${configPaths.length}: ${path.basename(configPath)}`);
+      }
+      
+      const currentIndex = await applyMappingRulesFromFile(configPath, {
+        baseDir: resolvedBaseDir,
+        maxFiles: options.maxFiles,
+        onProgress: (processed, total) => {
+          if (options.verbose) {
+            process.stdout.write(`\r  Processing: ${processed}/${total} files`);
+          }
+        },
+      });
+      
+      if (i === 0) {
+        index = currentIndex;
+      } else {
+        // Merge entries from current index into the main index
+        for (const entry of currentIndex.entries) {
+          index.addEntry(entry);
         }
-      },
-    });
+      }
+      
+      if (options.verbose) {
+        console.log(`\n  Added ${currentIndex.size()} entries from this config`);
+      }
+    }
 
     const duration = Date.now() - startTime;
     
