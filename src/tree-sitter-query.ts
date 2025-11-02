@@ -61,7 +61,7 @@ export async function executeQuery(
   
   // Create query
   const language = parser.getLanguage();
-  const query = language.query(queryString);
+  const query = new Parser.Query(language, queryString);
   
   // Execute query
   const matches = query.matches(tree.rootNode);
@@ -74,7 +74,7 @@ export async function executeQuery(
     let primaryLocation: FileLocation | undefined;
     
     for (const capture of match.captures) {
-      const captureName = query.captureNames[capture.name];
+      const captureName = capture.name;
       
       captures[captureName] = {
         name: captureName,
