@@ -1,0 +1,50 @@
+target: all
+auth_enabled: false
+
+server:
+  http_listen_port: 3200
+
+distributor:
+  receivers:                           # supports jaeger, kafka, opencensus, otlp, zipkin
+    otlp:
+      protocols:
+        http:
+          endpoint: 0.0.0.0:4318
+        grpc:
+          endpoint: 0.0.0.0:4317
+
+
+ingester:
+  trace_idle_period: 10s               # time to hold a trace in memory
+  max_block_bytes: 1000000             # cut blocks when they hit this size
+  max_block_duration: 5m               # cut blocks after this duration
+  lifecycler:
+    ring:
+      kvstore:
+        store: inmemory
+      replication_factor: 1
+
+compactor:
+  compaction:
+    compaction_window: 1h              # blocks in this time window will be compacted together
+    max_block_bytes: 100_000_000       # maximum size of a compacted block
+    block_retention: 1h                # overall Tempo data retention
+    compacted_block_retention: 10m     # compacted blocks retention
+
+storage:
+  trace:
+    backend: local                     # backend configuration to use
+    local:
+      path: /tmp/tempo/blocks
+    wal:
+      path: /tmp/tempo/wal             # where to store the wal
+
+# By default, Tempo will send anonymous, but uniquely-identifiable usage statistics to
+# Grafana Labs. These statistics are sent to https://stats.grafana.org/
+#
+# Statistics help us understand how Tempo is used, and they show us where we should invest
+# our time and effort.
+#
+# If you would like to disable reporting, uncomment the following lines:
+#analytics:
+#  reporting_enabled: false
