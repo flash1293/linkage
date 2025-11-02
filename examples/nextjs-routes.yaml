@@ -1,0 +1,111 @@
+mappings:
+  # Next.js API Route Handlers (route.ts/js)
+  # Matches: export async function GET/POST/PUT/DELETE/PATCH(...)
+  # Example: src/app/[flohmarkt]/flyer.jpg/route.ts with "export async function GET(...)"
+  #   -> method: "GET", path: "/[flohmarkt]/flyer.jpg"
+  - name: "Next.js API Routes"
+    fileGlob: "**/app/**/route.{ts,tsx,js,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @http_method
+        )
+      )
+    contextCel: |
+      {
+        "method": ts.captures["http_method"],
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "api_route"
+      }
+
+  # Next.js Page Components (page.tsx/jsx)
+  # Matches: export default function Page(...) or export default async function Page(...)
+  # Example: src/app/[flohmarkt]/anmeldung/page.tsx with "export default async function Page(...)"
+  #   -> method: "GET", path: "/[flohmarkt]/anmeldung"
+  - name: "Next.js Pages (Default Export)"
+    fileGlob: "**/app/**/page.{tsx,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @page_name
+        )
+      )
+    contextCel: |
+      {
+        "method": "GET",
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "page",
+        "component": ts.captures["page_name"]
+      }
+
+  # Next.js Layout Components (layout.tsx/jsx)
+  # Example: src/app/[flohmarkt]/layout.tsx
+  #   -> path: "/[flohmarkt]"
+  - name: "Next.js Layouts"
+    fileGlob: "**/app/**/layout.{tsx,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @layout_name
+        )
+      )
+    contextCel: |
+      {
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "layout",
+        "component": ts.captures["layout_name"]
+      }
+
+  # Next.js Loading Components (loading.tsx/jsx)
+  - name: "Next.js Loading States"
+    fileGlob: "**/app/**/loading.{tsx,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @loading_name
+        )
+      )
+    contextCel: |
+      {
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "loading",
+        "component": ts.captures["loading_name"]
+      }
+
+  # Next.js Error Components (error.tsx/jsx)
+  - name: "Next.js Error Handlers"
+    fileGlob: "**/app/**/error.{tsx,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @error_name
+        )
+      )
+    contextCel: |
+      {
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "error",
+        "component": ts.captures["error_name"]
+      }
+
+  # Next.js Not Found Components (not-found.tsx/jsx)
+  - name: "Next.js Not Found Handlers"
+    fileGlob: "**/app/**/not-found.{tsx,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @notfound_name
+        )
+      )
+    contextCel: |
+      {
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "file": file.relativePath,
+        "type": "not_found",
+        "component": ts.captures["notfound_name"]
+      }

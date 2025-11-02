@@ -1,31 +1,74 @@
-import { parse, evaluate } from 'cel-js';
+import { Environment } from '@marcbachmann/cel-js';
 import { QueryMatch } from './types';
 
 /**
- * Context available to CEL expressions
+ * Create a CEL environment with custom string functions
  */
-interface CELContext {
-  /** Tree-sitter captures from the query match */
-  ts: {
-    captures: Record<string, any>;
-  };
-  /** File information */
-  file: {
-    path: string;
-    name: string;
-    dir: string;
-  };
+function createCELEnvironment(): Environment {
+  const env = new Environment({ unlistedVariablesAreDyn: true });
+  
+  // Register string manipulation functions
+  env.registerFunction('replace(string, string, string): string', 
+    (str: string, search: string, replacement: string) => str.replace(search, replacement)
+  );
+  
+  env.registerFunction('replaceAll(string, string, string): string',
+    (str: string, search: string, replacement: string) => str.split(search).join(replacement)
+  );
+  
+  env.registerFunction('startsWith(string, string): bool',
+    (str: string, prefix: string) => str.startsWith(prefix)
+  );
+  
+  env.registerFunction('endsWith(string, string): bool',
+    (str: string, suffix: string) => str.endsWith(suffix)
+  );
+  
+  env.registerFunction('split(string, string): list',
+    (str: string, delimiter: string) => str.split(delimiter)
+  );
+  
+  env.registerFunction('join(list, string): string',
+    (arr: string[], delimiter: string) => arr.join(delimiter)
+  );
+  
+  env.registerFunction('toLowerCase(string): string',
+    (str: string) => str.toLowerCase()
+  );
+  
+  env.registerFunction('toUpperCase(string): string',
+    (str: string) => str.toUpperCase()
+  );
+  
+  env.registerFunction('trim(string): string',
+    (str: string) => str.trim()
+  );
+  
+  env.registerFunction('substring(string, int): string',
+    (str: string, start: bigint) => str.substring(Number(start))
+  );
+  
+  env.registerFunction('substring(string, int, int): string',
+    (str: string, start: bigint, end: bigint) => str.substring(Number(start), Number(end))
+  );
+  
+  return env;
 }
+
+// Reuse the environment for better performance
+const celEnv = createCELEnvironment();
 
 /**
  * Evaluate a CEL expression with the given context
  * @param celExpression CEL expression string
  * @param match Query match containing captures and file info
+ * @param baseDir Base directory for relative paths (optional)
  * @returns The evaluated context object
  */
 export function evaluateCEL(
   celExpression: string,
-  match: QueryMatch
+  match: QueryMatch,
+  baseDir?: string
 ): Record<string, any> {
   try {
     // Build the context object
@@ -33,6 +76,24 @@ export function evaluateCEL(
     
     for (const [name, capture] of Object.entries(match.captures)) {
       captures[name] = capture.text;
+    }
+
+    // Calculate relative paths
+    let relativePath = match.filePath;
+    let relativeDir = match.filePath.split('/').slice(0, -1).join('/');
+    
+    if (baseDir) {
+      // Remove baseDir prefix if present
+      if (match.filePath.startsWith(baseDir)) {
+        relativePath = match.filePath.slice(baseDir.length);
+        if (relativePath.startsWith('/')) {
+          relativePath = relativePath.slice(1);
+        }
+        relativeDir = relativePath.split('/').slice(0, -1).join('/');
+        if (relativeDir.startsWith('/')) {
+          relativeDir = relativeDir.slice(1);
+        }
+      }
     }
     
     const context: Record<string, unknown> = {
@@ -43,19 +104,13 @@ export function evaluateCEL(
         path: match.filePath,
         name: match.filePath.split('/').pop() || '',
         dir: match.filePath.split('/').slice(0, -1).join('/'),
+        relativePath: relativePath,
+        relativeDir: relativeDir,
       },
     };
 
-    // Parse the CEL expression
-    const parseResult = parse(celExpression);
-    
-    // Check if parsing was successful
-    if (!parseResult.isSuccess) {
-      throw new Error(`Failed to parse CEL expression: ${JSON.stringify(parseResult.errors)}`);
-    }
-    
-    // Evaluate the parsed expression
-    const result = evaluate(parseResult.cst, context);
+    // Evaluate using the CEL environment
+    const result = celEnv.evaluate(celExpression, context);
     
     // Ensure result is an object
     if (typeof result !== 'object' || result === null) {

@@ -12,12 +12,40 @@ import {
 
 // Mock cel-js to avoid ES module issues in Jest
 jest.mock('../src/cel-evaluator', () => {
+  const stringHelpers = {
+    replace: (str: string, search: string, replacement: string) => str.replace(search, replacement),
+    replaceAll: (str: string, search: string, replacement: string) => str.split(search).join(replacement),
+    startsWith: (str: string, prefix: string) => str.startsWith(prefix),
+    endsWith: (str: string, suffix: string) => str.endsWith(suffix),
+    split: (str: string, delimiter: string) => str.split(delimiter),
+    join: (arr: string[], delimiter: string) => arr.join(delimiter),
+    toLowerCase: (str: string) => str.toLowerCase(),
+    toUpperCase: (str: string) => str.toUpperCase(),
+    trim: (str: string) => str.trim(),
+    substring: (str: string, start: number, end?: number) => str.substring(start, end),
+  };
+  
   return {
-    evaluateCEL: (celExpression: string, match: any) => {
+    evaluateCEL: (celExpression: string, match: any, baseDir?: string) => {
       // Simple CEL interpreter for test cases
       const captures: Record<string, string> = {};
       for (const [name, capture] of Object.entries(match.captures)) {
         captures[name] = (capture as any).text;
+      }
+
+      // Calculate relative paths
+      let relativePath = match.filePath;
+      let relativeDir = match.filePath.split('/').slice(0, -1).join('/');
+      
+      if (baseDir && match.filePath.startsWith(baseDir)) {
+        relativePath = match.filePath.slice(baseDir.length);
+        if (relativePath.startsWith('/')) {
+          relativePath = relativePath.slice(1);
+        }
+        relativeDir = relativePath.split('/').slice(0, -1).join('/');
+        if (relativeDir.startsWith('/')) {
+          relativeDir = relativeDir.slice(1);
+        }
       }
       
       const context = {
@@ -26,7 +54,10 @@ jest.mock('../src/cel-evaluator', () => {
           path: match.filePath,
           name: match.filePath.split('/').pop() || '',
           dir: match.filePath.split('/').slice(0, -1).join('/'),
+          relativePath: relativePath,
+          relativeDir: relativeDir,
         },
+        str: stringHelpers,
       };
       
       // Simple evaluation - just parse the CEL as JSON-like syntax
@@ -41,6 +72,21 @@ jest.mock('../src/cel-evaluator', () => {
         for (const m of fileMatches) {
           code = code.replace(m[0], JSON.stringify((context.file as any)[m[1]]));
         }
+        
+        // Make str helpers available
+        const str = stringHelpers;
+        
+        // Make all string functions available in scope
+        const replace = stringHelpers.replace;
+        const replaceAll = stringHelpers.replaceAll;
+        const startsWith = stringHelpers.startsWith;
+        const endsWith = stringHelpers.endsWith;
+        const split = stringHelpers.split;
+        const join = stringHelpers.join;
+        const toLowerCase = stringHelpers.toLowerCase;
+        const toUpperCase = stringHelpers.toUpperCase;
+        const trim = stringHelpers.trim;
+        const substring = stringHelpers.substring;
         
         // Parse as JSON
         return eval(`(${code})`);
@@ -861,4 +907,311 @@ describe('Linkage End-to-End Integration Test', () => {
       console.log(`   - Applied ${index.getRules().length} rules`);
     });
   });
+
+  describe('End-to-End: CEL String Functions', () => {
+    it('should use replace() function in CEL expressions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Functions with Path Replace',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "modifiedPath": replace(file.path, "fixtures", "output")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.modifiedPath).toContain('output');
+        expect(entry.context.modifiedPath).not.toContain('fixtures');
+      });
+    });
+
+    it('should use replaceAll() function in CEL expressions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Functions with ReplaceAll',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "normalized": replaceAll(file.path, "/", "-")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.normalized).not.toContain('/');
+        expect(entry.context.normalized).toContain('-');
+      });
+    });
+
+    it('should use startsWith() and endsWith() functions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'String Checks',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "isTypeScript": endsWith(file.name, ".ts"),
+              "isInTests": startsWith(file.path, "tests")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.isTypeScript).toBe(true);
+        // Note: path might be absolute, so we check if it contains 'tests'
+        expect(entry.location.path).toContain('tests');
+      });
+    });
+
+    it('should use split() and join() functions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Path Manipulation',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "pathParts": split(file.name, "."),
+              "reconstructed": join(split(file.name, "."), "-")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(Array.isArray(entry.context.pathParts)).toBe(true);
+        expect(entry.context.pathParts).toContain('ts');
+        expect(entry.context.reconstructed).toContain('-');
+      });
+    });
+
+    it('should use toLowerCase() and toUpperCase() functions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Case Transformation',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "original": ts.captures["func_name"],
+              "lower": toLowerCase(ts.captures["func_name"]),
+              "upper": toUpperCase(ts.captures["func_name"])
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.lower).toBe(entry.context.original.toLowerCase());
+        expect(entry.context.upper).toBe(entry.context.original.toUpperCase());
+      });
+    });
+
+    it('should use trim() function', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Trim Test',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "trimmed": trim("  hello  ")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.trimmed).toBe('hello');
+      });
+    });
+
+    it('should use substring() function', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Substring Test',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "firstThree": substring(file.name, 0, 3),
+              "afterFirst": substring(file.name, 1)
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.firstThree).toBe('sam');
+        expect(entry.context.afterFirst).toBe(entry.location.path.split('/').pop()?.substring(1));
+      });
+    });
+
+    it('should chain multiple string functions together', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Chained Functions',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "transformed": toLowerCase(replaceAll(file.name, ".", "_"))
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config);
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.transformed).not.toContain('.');
+        expect(entry.context.transformed).toBe(entry.context.transformed.toLowerCase());
+        expect(entry.context.transformed).toContain('_');
+      });
+    });
+
+    it('should use relative path in CEL expressions', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Relative Path Test',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "relativePath": file.relativePath,
+              "relativeDir": file.relativeDir
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config, {
+        baseDir: process.cwd(),
+      });
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.relativePath).toBeTruthy();
+        expect(entry.context.relativeDir).toBeTruthy();
+        expect(entry.context.relativePath).toContain('tests/fixtures');
+        expect(entry.context.relativeDir).toContain('tests/fixtures');
+      });
+    });
+
+    it('should handle complex path transformation like Next.js routes', async () => {
+      const config: MappingConfig = {
+        mappings: [
+          {
+            name: 'Route-like Path Transform',
+            fileGlob: 'tests/fixtures/**/*.ts',
+            tsQuery: `
+              (function_declaration
+                name: (identifier) @func_name
+              )
+            `,
+            contextCel: `{
+              "function": ts.captures["func_name"],
+              "route": "/" + replaceAll(replaceAll(file.relativeDir, "tests/", ""), "fixtures/", "")
+            }`,
+          },
+        ],
+      };
+
+      const index = await applyMappingRules(config, {
+        baseDir: process.cwd(),
+      });
+      expect(index.size()).toBeGreaterThan(0);
+
+      const entries = index.entries;
+      entries.forEach(entry => {
+        expect(entry.context.route).toMatch(/^\//);
+        expect(entry.context.route).not.toContain('tests/');
+        expect(entry.context.route).not.toContain('fixtures/');
+      });
+    });
+  });
 });
+

@@ -34,7 +34,7 @@ export async function applyMappingRule(
       // For each match, evaluate the CEL expression
       for (const match of matches) {
         try {
-          const context = evaluateCEL(rule.contextCel, match);
+          const context = evaluateCEL(rule.contextCel, match, options.baseDir);
           
           entries.push({
             ruleName: rule.name,

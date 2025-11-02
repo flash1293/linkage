@@ -50,9 +50,9 @@
     "typescript": "^5.6.3"
   },
   "dependencies": {
+    "@marcbachmann/cel-js": "^3.0.1",
     "@types/js-yaml": "^4.0.9",
     "@types/minimatch": "^5.1.2",
-    "cel-js": "^0.8.2",
     "fast-glob": "^3.3.2",
     "js-yaml": "^4.1.0",
     "minimatch": "^10.0.1",
