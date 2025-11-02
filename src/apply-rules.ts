@@ -116,11 +116,10 @@ export async function applyMappingRulesFromFile(
   if (ext === '.json') {
     config = JSON.parse(configContent);
   } else if (ext === '.yaml' || ext === '.yml') {
-    // For YAML, we'd need to install a YAML parser
-    // For now, just throw an error
-    throw new Error('YAML config files not yet supported. Please use JSON.');
+    const yaml = await import('js-yaml');
+    config = yaml.load(configContent) as MappingConfig;
   } else {
-    throw new Error(`Unsupported config file type: ${ext}`);
+    throw new Error(`Unsupported config file type: ${ext}. Supported: .json, .yaml, .yml`);
   }
   
   return applyMappingRules(config, options);

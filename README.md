@@ -28,28 +28,77 @@ This is the basis of various possible integrations that connect code with other 
 ## Installation
 
 ```bash
-npm install linkage
+npm install -g linkage
 ```
 
 You'll also need to install tree-sitter language packages for the languages you want to analyze:
 
 ```bash
 # For Go
-npm install tree-sitter-go
+npm install -g tree-sitter-go
 
 # For TypeScript
-npm install tree-sitter-typescript
+npm install -g tree-sitter-typescript
 
 # For JavaScript
-npm install tree-sitter-javascript
+npm install -g tree-sitter-javascript
 
 # For Python
-npm install tree-sitter-python
+npm install -g tree-sitter-python
 
 # See https://github.com/tree-sitter for more languages
 ```
 
 ## Quick Start
+
+### CLI Usage
+
+The easiest way to use Linkage is through the CLI:
+
+```bash
+# Create a mapping configuration file (JSON or YAML)
+cat > mappings.yaml <<EOF
+mappings:
+  - name: "TypeScript Functions"
+    fileGlob: "**/*.ts"
+    tsQuery: |
+      (function_declaration
+        name: (identifier) @func_name
+      )
+    contextCel: |
+      {
+        "function": ts.captures["func_name"],
+        "type": "function_declaration"
+      }
+EOF
+
+# Apply the mapping rules
+linkage mappings.yaml \
+  --base-dir ./src \
+  --lang typescript \
+  --output index.json \
+  --verbose
+```
+
+**CLI Options:**
+- `--base-dir <path>` - Base directory to scan (default: current directory)
+- `--output <file>` - Output file for the mapping index JSON
+- `--lang <language>` - Register language parser (can be used multiple times)
+- `--max-files <n>` - Limit number of files to process
+- `--verbose` - Show detailed progress information
+- `--help` - Show help message
+- `--version` - Show version
+
+**Supported Languages:**
+- `typescript` - .ts, .tsx files
+- `javascript` - .js, .jsx, .mjs, .cjs files
+- `python` - .py files
+- `go` - .go files
+- `rust` - .rs files
+- `java` - .java files
+- And more (see `--help` for full list)
+
+### Programmatic Usage
 
 ```typescript
 import { 

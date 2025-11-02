@@ -1,0 +1,48 @@
+mappings:
+  - name: "Go HTTP Handler"
+    fileGlob: "**/*.go"
+    tsQuery: |
+      (
+        (call_expression
+          function: (selector_expression
+            operand: (identifier) @pkg
+            field: (field_identifier) @func
+          )
+          arguments: (argument_list
+            (string_literal) @route
+            (identifier) @handler
+          )
+        )
+        (#match? @pkg "chi")
+        (#match? @func "(Get|Post|Put|Delete|Patch)")
+      )
+    contextCel: |
+      {
+        "path": ts.captures['route'].replace('"', ''),
+        "handler": ts.captures['handler']
+      }
+
+  - name: "TypeScript Functions"
+    fileGlob: "**/*.ts"
+    tsQuery: |
+      (function_declaration
+        name: (identifier) @func_name
+        parameters: (formal_parameters) @params
+      )
+    contextCel: |
+      {
+        "function": ts.captures["func_name"],
+        "type": "function_declaration"
+      }
+
+  - name: "TypeScript Classes"
+    fileGlob: "**/*.ts"
+    tsQuery: |
+      (class_declaration
+        name: (type_identifier) @class_name
+      )
+    contextCel: |
+      {
+        "class": ts.captures["class_name"],
+        "type": "class"
+      }
