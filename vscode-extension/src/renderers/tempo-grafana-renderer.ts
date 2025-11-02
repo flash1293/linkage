@@ -58,13 +58,35 @@ interface TraceStats {
 export class TempoGrafanaRenderer extends BaseRenderer {
   async render(config: RendererConfig, context: Record<string, any>): Promise<RenderedAnnotation> {
     console.log('[TempoGrafanaRenderer] Rendering with config:', { name: config.name, host: config.host });
+    console.log('[TempoGrafanaRenderer] Config backlink template:', config.backlink?.substring(0, 200));
     
     // Fill in TraceQL query and other config from context
     const traceql = this.fillTemplate(config.traceql || '', context);
     const host = this.fillTemplate(config.host || 'localhost:3200', context);
-    const backlink = this.fillTemplate(config.backlink || '', { ...context, query: encodeURIComponent(traceql) });
     
-    console.log('[TempoGrafanaRenderer] Filled values:', { traceql, host, backlink: backlink.substring(0, 100) });
+    // For the backlink, we need to provide the encoded query
+    // Grafana expects the query to be within a JSON string, so quotes need to be escaped as \"
+    // Then the whole thing needs to be URL encoded
+    // Example: {.service.name="app"} becomes %7B.service.name%3D%5C%22app%5C%22%7D
+    const escapedQuery = traceql.replace(/"/g, '\\"');
+    const encodedQuery = encodeURIComponent(escapedQuery);
+    
+    console.log('[TempoGrafanaRenderer] Query encoding:', {
+      original: traceql,
+      escaped: escapedQuery,
+      encoded: encodedQuery
+    });
+    
+    const backlink = this.fillTemplate(config.backlink || '', { ...context, query: encodedQuery });
+    
+    console.log('[TempoGrafanaRenderer] Filled values:', { 
+      traceql, 
+      host, 
+      encodedQuery,
+      backlinkLength: backlink.length,
+      backlinkStart: backlink.substring(0, 150),
+      backlinkEnd: backlink.substring(backlink.length - 100)
+    });
     
     // Fetch stats from Tempo
     let stats: TraceStats | null = null;
@@ -113,8 +135,8 @@ export class TempoGrafanaRenderer extends BaseRenderer {
     }
     
     if (backlink) {
-      const filledBacklink = backlink.replace('${query}', encodeURIComponent(traceql));
-      hoverMarkdown += `[🔗 Open in Grafana](${filledBacklink})`;
+      hoverMarkdown += `[🔗 Open in Grafana](${backlink})`;
+      console.log('[TempoGrafanaRenderer] Backlink added:', backlink);
     }
 
     console.log('[TempoGrafanaRenderer] Generated annotation:', { 
