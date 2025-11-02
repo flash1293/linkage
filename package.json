@@ -1,0 +1,54 @@
+{
+  "name": "linkage",
+  "version": "0.1.0",
+  "description": "A tool that connects code to other things in a flexible way using tree-sitter queries and mapping rules",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "jest",
+    "prepublishOnly": "npm run build"
+  },
+  "keywords": [
+    "tree-sitter",
+    "code-mapping",
+    "observability",
+    "database",
+    "code-analysis",
+    "ast",
+    "query",
+    "cel",
+    "code-intelligence"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/yourusername/linkage.git"
+  },
+  "bugs": {
+    "url": "https://github.com/yourusername/linkage/issues"
+  },
+  "homepage": "https://github.com/yourusername/linkage#readme",
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {
+    "@types/jest": "^29.5.14",
+    "@types/node": "^22.8.7",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.2.5",
+    "typescript": "^5.6.3"
+  },
+  "dependencies": {
+    "@types/minimatch": "^5.1.2",
+    "cel-js": "^0.8.2",
+    "fast-glob": "^3.3.2",
+    "minimatch": "^10.0.1",
+    "tree-sitter": "^0.21.1",
+    "tree-sitter-cli": "^0.23.2"
+  }
+}

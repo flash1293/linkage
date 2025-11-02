@@ -1,0 +1,10 @@
+{
+  "mappings": [
+    {
+      "name": "Go HTTP Handler",
+      "fileGlob": "**/*.go",
+      "tsQuery": "(\n  (call_expression\n    function: (selector_expression\n      operand: (identifier) @pkg\n      field: (field_identifier) @func\n    )\n    arguments: (argument_list\n      (string_literal) @route\n      (identifier) @handler\n    )\n  )\n  (#match? @pkg \"chi\")\n  (#match? @func \"(Get|Post|Put|Delete|Patch)\")\n)",
+      "contextCel": "{\n  \"path\": ts.captures['route'].replace('\"', ''),\n  \"handler\": ts.captures['handler']\n}"
+    }
+  ]
+}
