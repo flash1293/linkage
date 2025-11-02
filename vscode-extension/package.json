@@ -1,0 +1,57 @@
+{
+  "name": "linkage-vscode",
+  "displayName": "Linkage",
+  "description": "Connect your code to external systems through flexible mapping rules",
+  "version": "0.1.0",
+  "publisher": "linkage",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "workspaceContains:**/*.linkage.yaml",
+    "workspaceContains:**/*.linkage.yml"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Linkage",
+      "properties": {
+        "linkage.configPattern": {
+          "type": "string",
+          "default": "**/*.linkage.{yaml,yml}",
+          "description": "Glob pattern for finding linkage configuration files"
+        },
+        "linkage.enableAnnotations": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable inline annotations in the editor"
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./",
+    "watch": "tsc -watch -p ./",
+    "pretest": "npm run compile",
+    "lint": "eslint src --ext ts",
+    "package": "vsce package"
+  },
+  "devDependencies": {
+    "@types/node": "^20.x",
+    "@types/vscode": "^1.85.0",
+    "@typescript-eslint/eslint-plugin": "^6.x",
+    "@typescript-eslint/parser": "^6.x",
+    "eslint": "^8.x",
+    "typescript": "^5.3.0",
+    "@vscode/vsce": "^2.22.0"
+  },
+  "dependencies": {
+    "linkage": "file:..",
+    "fast-glob": "^3.3.2",
+    "js-yaml": "^4.1.0"
+  }
+}

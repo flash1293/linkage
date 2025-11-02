@@ -1,0 +1,88 @@
+# Example Linkage Configuration for VS Code Extension
+#
+# This file demonstrates how to use the Linkage VS Code extension
+# to add inline annotations and hover information to your code.
+
+mappings:
+  # Example 1: Track API endpoints in Next.js
+  - name: "Next.js API Routes"
+    fileGlob: "**/app/**/route.{ts,tsx,js,jsx}"
+    tsQuery: |
+      (export_statement
+        declaration: (function_declaration
+          name: (identifier) @http_method
+        )
+      )
+    contextCel: |
+      {
+        "method": ts.captures["http_method"],
+        "path": "/" + replaceAll(replaceAll(file.relativeDir, "src/app/", ""), "app/", ""),
+        "type": "api_route"
+      }
+
+  # Example 2: Track Prisma database queries
+  - name: "Prisma Database Queries"
+    fileGlob: "**/*.{ts,tsx,js,jsx}"
+    tsQuery: |
+      (call_expression
+        function: (member_expression
+          object: (member_expression
+            object: (identifier) @db_client (#eq? @db_client "db")
+            property: (property_identifier) @model
+          )
+          property: (property_identifier) @method
+        )
+      )
+    contextCel: |
+      {
+        "type": "prisma_query",
+        "model": ts.captures["model"],
+        "method": ts.captures["method"]
+      }
+
+  # Example 3: Track React component props
+  - name: "React Component Props"
+    fileGlob: "**/*.{tsx,jsx}"
+    tsQuery: |
+      (function_declaration
+        name: (identifier) @component_name
+        parameters: (formal_parameters
+          (required_parameter
+            pattern: (object_pattern) @props
+          )
+        )
+      )
+    contextCel: |
+      {
+        "component": ts.captures["component_name"],
+        "type": "react_component"
+      }
+
+renderers:
+  # Simple text renderer for API routes
+  - name: "API Endpoint"
+    template: "{method} {path}"
+    if: 'context.type == "api_route" && context.path != ""'
+
+  # Link to internal documentation
+  - name: "Model Documentation"
+    template: "[http://localhost:3000/docs/models/{model}](📖 {model} docs)"
+    if: 'context.type == "prisma_query"'
+
+  # Database query info
+  - name: "Database Query"
+    template: "DB: {model}.{method}()"
+    if: 'context.type == "prisma_query"'
+
+  # React component indicator
+  - name: "React Component"
+    template: "⚛️ Component"
+    if: 'context.type == "react_component"'
+
+  # Example Tempo/Grafana integration (requires Tempo running locally)
+  # - name: "Trace Data"
+  #   type: "tempo_grafana"
+  #   traceql: 'service="myapp" && route="{context.path}"'
+  #   host: "localhost:3200"
+  #   backlink: "http://localhost:3001/explore?query=${query}"
+  #   if: 'context.type == "api_route" && context.path != ""'

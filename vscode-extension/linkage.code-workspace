@@ -1,0 +1,50 @@
+{
+  "folders": [
+    {
+      "name": "📦 Linkage Library",
+      "path": ".."
+    },
+    {
+      "name": "🔌 VS Code Extension",
+      "path": "."
+    }
+  ],
+  "settings": {
+    "files.exclude": {
+      "node_modules": true,
+      "dist": true
+    }
+  },
+  "launch": {
+    "configurations": [
+      {
+        "name": "Run Extension",
+        "type": "extensionHost",
+        "request": "launch",
+        "args": [
+          "--extensionDevelopmentPath=${workspaceFolder:VS Code Extension}"
+        ],
+        "outFiles": [
+          "${workspaceFolder:VS Code Extension}/dist/**/*.js"
+        ],
+        "preLaunchTask": "npm: compile - vscode-extension"
+      }
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "type": "npm",
+        "script": "compile",
+        "path": "vscode-extension/",
+        "problemMatcher": "$tsc",
+        "label": "npm: compile - vscode-extension",
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        }
+      }
+    ]
+  }
+}

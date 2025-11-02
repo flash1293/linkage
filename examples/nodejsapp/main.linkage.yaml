@@ -1,0 +1,117 @@
+# Main Linkage Configuration for Node.js Express App
+# This file demonstrates using Linkage with VS Code extension renderers
+# 
+# Features:
+# - Maps Express.js route definitions
+# - Tracks database queries
+# - Captures OpenTelemetry spans
+# - Provides rich annotations with links to Grafana dashboards
+
+mappings:
+  # Capture Express.js route handlers
+  - name: "Express Routes"
+    fileGlob: "**/routes.js"
+    tsQuery: |
+      (call_expression
+        function: (member_expression
+          object: (identifier) @router
+          property: (property_identifier) @method
+        )
+        arguments: (arguments
+          (string) @route
+          (arrow_function)
+        )
+        (#match? @router "router")
+        (#match? @method "(get|post|put|delete|patch)")
+      )
+    contextCel: |
+      {
+        "path": replace(replaceAll(ts.captures.route, "'", ""), "\"", ""),
+        "method": toUpperCase(ts.captures.method),
+        "type": "express_route"
+      }
+
+  # Capture database query calls
+  - name: "Database Queries"
+    fileGlob: "**/*.js"
+    tsQuery: |
+      (call_expression
+        function: (member_expression
+          object: (this)
+          property: (property_identifier) @method
+        )
+        arguments: (arguments
+          (string) @operation
+          (string) @table
+        )
+        (#match? @method "query")
+      )
+    contextCel: |
+      {
+        "operation": replaceAll(replaceAll(ts.captures.operation, "'", ""), "\"", ""),
+        "table": replaceAll(replaceAll(ts.captures.table, "'", ""), "\"", ""),
+        "type": "db_query"
+      }
+
+  # Capture OpenTelemetry span creation
+  - name: "OpenTelemetry Spans"
+    fileGlob: "**/*.js"
+    tsQuery: |
+      (call_expression
+        function: (member_expression
+          object: (identifier) @tracer
+          property: (property_identifier) @method
+        )
+        arguments: (arguments
+          (string) @span_name
+        )
+        (#match? @tracer "tracer")
+        (#match? @method "startSpan")
+      )
+    contextCel: |
+      {
+        "span": replaceAll(replaceAll(ts.captures.span_name, "'", ""), "\"", ""),
+        "type": "otel_span"
+      }
+
+# Renderers define how annotations appear in VS Code
+renderers:
+  # Show HTTP method and path for Express routes
+  - name: "Route Info"
+    inlineTemplate: "{{method}} {{path}}"
+    hoverTemplate: "**Express Route**\n\nMethod: `{{method}}`\nPath: `{{path}}`"
+    if: 'type == "express_route"'
+
+  # Link to Tempo traces for this route
+  - name: "View Route Traces"
+    type: "tempo_grafana"
+    traceql: '{.service.name="unknown_service:node" && .http.route="{{path}}"}'
+    host: "localhost:3200"
+    backlink: "http://localhost:3001/explore?orgId=1&left=%7B%22datasource%22:%22P214B5B846CF3925F%22,%22queries%22:%5B%7B%22refId%22:%22A%22,%22datasource%22:%7B%22type%22:%22tempo%22,%22uid%22:%22P214B5B846CF3925F%22%7D,%22queryType%22:%22traceql%22,%22limit%22:20,%22query%22:%22{{query}}%22%7D%5D,%22range%22:%7B%22from%22:%22now-1h%22,%22to%22:%22now%22%7D%7D"
+    if: 'type == "express_route" && path != ""'
+
+  # Show database operation info
+  - name: "DB Operation"
+    inlineTemplate: "🗄️ {{operation}} on {{table}}"
+    hoverTemplate: "**Database Query**\n\nOperation: `{{operation}}`\nTable: `{{table}}`"
+    if: 'type == "db_query"'
+
+  # Link to database metrics in Grafana
+  - name: "View DB Metrics"
+    inlineTemplate: "📊 Metrics"
+    hoverTemplate: "[View metrics in Grafana](http://localhost:3001/explore?orgId=1&datasource=mimir&query=db_requests_total%7Btable%3D%22{{table}}%22%7D)\n\nTable: `{{table}}`"
+    if: 'type == "db_query" && table != ""'
+
+  # Show span name
+  - name: "Trace Span"
+    inlineTemplate: "🔍 {{span}}"
+    hoverTemplate: "**OpenTelemetry Span**\n\nSpan Name: `{{span}}`"
+    if: 'type == "otel_span"'
+
+  # # Link to traces for this span
+  # - name: "View Span Traces"
+  #   type: "tempo_grafana"
+  #   traceql: 'service="app" && name="{{span}}"'
+  #   host: "localhost:3200"
+  #   backlink: "http://localhost:3001/explore?orgId=1&left=%7B%22datasource%22:%22tempo%22,%22queries%22:%5B%7B%22queryType%22:%22traceql%22,%22query%22:%22${query}%22%7D%5D,%22range%22:%7B%22from%22:%22now-1h%22,%22to%22:%22now%22%7D%7D"
+  #   if: 'type == "otel_span" && span != ""'
