@@ -1,0 +1,25 @@
+# Prisma Database Access Mapping
+# Captures database queries using Prisma ORM patterns like:
+#   const anmeldungen = await db.anmeldung.findMany({ ... })
+#   const user = await db.user.findUnique({ ... })
+#   await db.post.create({ ... })
+
+mappings:
+  - name: Prisma Database Queries
+    fileGlob: "**/*.{ts,tsx,js,jsx}"
+    tsQuery: |
+      (call_expression
+        function: (member_expression
+          object: (member_expression
+            object: (identifier) @db_client (#eq? @db_client "db")
+            property: (property_identifier) @model
+          )
+          property: (property_identifier) @method
+        )
+      )
+    contextCel: |
+      {
+        "type": "prisma_query",
+        "model": ts.captures["model"],
+        "method": ts.captures["method"]
+      }
